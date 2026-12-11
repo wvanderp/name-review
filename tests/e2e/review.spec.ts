@@ -118,7 +118,9 @@ test("full review with buttons, keyboard and swipes produces only the rejected n
 
   await page.getByRole("button", { name: "Copy results" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(output);
+  // The Windows clipboard hands text back with CRLF line endings.
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.replace(/\r\n/g, "\n")).toBe(output);
 });
 
 test("expanded context shows declaration details and resets on the next card", async ({ page }) => {
