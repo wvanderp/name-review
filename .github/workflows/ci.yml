@@ -93,17 +93,31 @@ jobs:
 
       - run: pnpm build
 
-      - name: Assemble runnable package (includes node.exe)
-        shell: pwsh
-        run: node scripts/package.mjs --node (Get-Command node).Source
+      - name: Assemble package (NamingReview.exe; needs Git and the .NET 10 SDK installed)
+        run: node scripts/package.mjs
 
-      - name: Run the browser tests against the packaged application
+      - name: Download a portable .NET 10 SDK and MinGit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force bundle | Out-Null
+          Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile bundle/dotnet-install.ps1
+          ./bundle/dotnet-install.ps1 -Channel 10.0 -InstallDir bundle/dotnet -NoPath
+          $mingit = gh release view --repo git-for-windows/git --json assets --jq '.assets[] | select(.name | test("^MinGit-[0-9.]+-64-bit[.]zip$")) | .url'
+          Invoke-WebRequest $mingit -OutFile bundle/mingit.zip
+          Expand-Archive bundle/mingit.zip -DestinationPath bundle/git
+
+      - name: Assemble full package (bundles the .NET SDK and Git)
+        run: node scripts/package.mjs --out dist/naming-review-full --bundle-dotnet bundle/dotnet --bundle-git bundle/git
+
+      - name: Run the browser tests against the packaged executable
         shell: pwsh
         env:
           CI: "true"
           NO_BROWSER: "1"
           E2E_PORT: "3150"
-          E2E_SERVER_COMMAND: dist\naming-review\node\node.exe dist\naming-review\launch.mjs
+          E2E_SERVER_COMMAND: dist\naming-review-full\NamingReview.exe
         run: |
           pnpm exec playwright install chromium
           pnpm exec playwright test
@@ -114,6 +128,12 @@ jobs:
           path: dist/naming-review/
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: naming-review-windows-x64-full
+          path: dist/naming-review-full/
+          if-no-files-found: error
+
       - name: Attach to GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -121,4 +141,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive -Path dist/naming-review -DestinationPath naming-review-windows-x64.zip
-          gh release create "${{ github.ref_name }}" naming-review-windows-x64.zip --title "${{ github.ref_name }}" --generate-notes
+          Compress-Archive -Path dist/naming-review-full -DestinationPath naming-review-windows-x64-full.zip
+          gh release create "${{ github.ref_name }}" naming-review-windows-x64.zip naming-review-windows-x64-full.zip --title "${{ github.ref_name }}" --generate-notes

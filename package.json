@@ -1,7 +1,17 @@
 {
   "name": "name-review",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "Review new and renamed C# symbol names between two Git branches, one card at a time.",
+  "license": "MIT",
+  "author": "Wouter van der Plas",
+  "homepage": "https://github.com/wvanderp/name-review#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wvanderp/name-review.git"
+  },
+  "bugs": "https://github.com/wvanderp/name-review/issues",
+  "keywords": ["csharp", "roslyn", "code-review", "naming", "git"],
   "type": "module",
   "scripts": {
     "dev": "node scripts/build-analyzer.mjs && next dev --hostname 127.0.0.1",
@@ -29,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "postject": "1.0.0-alpha.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
