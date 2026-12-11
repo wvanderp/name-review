@@ -1,38 +1,54 @@
 # C# Naming Review
 
-A local tool that makes reviewing **new and renamed C# symbol names** between two Git branches quick and focused.
+[![CI](https://github.com/wvanderp/name-review/actions/workflows/ci.yml/badge.svg)](https://github.com/wvanderp/name-review/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/wvanderp/name-review)](https://github.com/wvanderp/name-review/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-It uses Git and Roslyn to find the classes, records, structs, interfaces, enums, enum members and methods that a branch introduces or renames. It shows them one at a time on swipeable cards. You approve or reject each name. At the end you get a plain-text list of the rejected names, which you can paste into the LLM of your choice.
+Review the **new and renamed C# names** on a branch, one card at a time.
 
-The application does not use AI, suggest names or modify any code.
+Naming review is easy to skip in a big pull request: the new names hide between hundreds of changed lines. C# Naming Review uses Git and Roslyn to find just the classes, records, structs, interfaces, enums, enum members and methods that a branch introduces or renames. It shows them as swipeable cards. You approve or reject each name, and at the end you get a plain-text list of the rejected names to fix, or to paste into the LLM of your choice.
 
-## Prerequisites
+- **Focused:** moves, namespace changes, signature changes and body edits are recognized and skipped. Renaming a class reviews the class, not its unchanged methods.
+- **Safe:** runs locally on `127.0.0.1`, reads revisions without touching your working tree, index or branches, and never modifies code.
+- **Private:** no AI and no accounts. Your code never leaves your machine; the only network traffic is `dotnet restore` fetching your project's NuGet packages.
 
-- [Git](https://git-scm.com/)
-- [Node.js](https://nodejs.org/) 22.18 or newer, and [pnpm](https://pnpm.io/)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download), because the analyzer is built on Roslyn 5 (`net10.0`)
+## Install
 
-## Run it
+### Windows
+
+Download a zip from the [latest release](https://github.com/wvanderp/name-review/releases/latest):
+
+| Package                                | Needs on your machine                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `naming-review-windows-x64-full.zip`   | Only a browser. Bundles the .NET 10 SDK and Git.                                      |
+| `naming-review-windows-x64.zip`        | [Git](https://git-scm.com/) and the [.NET 10 SDK](https://dotnet.microsoft.com/download). Much smaller download. |
+
+1. Unzip it anywhere and keep the files together.
+2. Double-click `NamingReview.exe`. A console window shows the server log, and the app opens in your browser at <http://127.0.0.1:3000>.
+3. To stop it, close the console window.
+
+The executable is not code-signed, so Windows SmartScreen may warn the first time. Choose **More info → Run anyway**. Set the `PORT` environment variable to use another port, or `NO_BROWSER=1` to not open a browser.
+
+### macOS and Linux (from source)
+
+You need [Git](https://git-scm.com/), [Node.js](https://nodejs.org/) 22.18 or newer, [pnpm](https://pnpm.io/) and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```bash
+git clone https://github.com/wvanderp/name-review.git
+cd name-review
 pnpm install
-pnpm dev
+pnpm build
+pnpm start
 ```
 
-`pnpm dev` builds the Roslyn analyzer into `.analyzer-bin/` (only when its sources changed). It then starts the app on <http://127.0.0.1:3000>. The server binds to localhost only.
+Then open <http://127.0.0.1:3000>. You can ignore the warning that `next start` does not work with `output: standalone`; the app runs fine. This also works on Windows. To build a standalone executable for your platform, see [Packaging](docs/development.md#packaging).
 
-To try it on sample data, run `pnpm fixture [directory]`. This creates the *Shop* sample repository, with a real multi-project .NET solution and one branch per test scenario. Then select its `Shop.sln` and compare `feature/checkout-improvements` against `main`.
-
-### Windows package
-
-Every CI run produces a **`naming-review-windows-x64`** artifact. It is a folder containing the production server, the published analyzer and `node.exe`. Unzip it and double-click `NamingReview.cmd`. Only Git and the .NET 10 SDK are needed on the machine. Pushing a `v*` tag also attaches the zip to a GitHub release.
-
-## How to use
+## Usage
 
 1. **Project:** type or browse to a `.sln`, `.slnx` or `.csproj` file. The selected file defines the scope; projects outside it are ignored.
-2. **Branches:** pick a *base* (default `main`/`master`) and a *target* (default: the checked-out branch). Local and remote-tracking branches are listed. Changes are taken from the merge base to the target tip, just like a pull request.
-3. **Review:** for each card, swipe right or press **→** or the green button to approve. Swipe left or press **←** or the red button to reject. The chevron expands the context: namespace, signature, previous name, documentation, attributes, source, the relevant Git diff and sibling members.
-4. **Results:** you see counts and a copyable list of the rejected names (fully qualified; overloads are disambiguated with parameter types):
+2. **Branches:** pick a *base* (default `main` or `master`) and a *target* (default: the checked-out branch). Local and remote-tracking branches are listed. Changes are taken from the merge base to the target tip, just like a pull request.
+3. **Review:** swipe right, press **→** or click the green button to approve. Swipe left, press **←** or click the red button to reject. The chevron expands the context: namespace, signature, previous name, documentation, attributes, source, the relevant Git diff and sibling members.
+4. **Results:** see the counts and copy the list of rejected names (fully qualified; overloads are disambiguated with parameter types):
 
    ```text
    Shop.Core.Services.OrderPipeline.HandleStuff
@@ -42,73 +58,25 @@ Every CI run produces a **`naming-review-windows-x64`** artifact. It is a folder
 
 All state lives in browser memory. Refreshing the page starts over.
 
-## How it works
+Want to try it without a project of your own? From a source checkout, run `pnpm fixture [directory]` to create a sample repository. Then select its `Shop.sln` and compare `feature/checkout-improvements` against `main`.
 
-```
-Browser (Next.js client) ──POST /api/*──► Next.js route handlers (Node.js)
-                                            │  git: branches, merge-base, diff -M, snapshots
-                                            ▼
-                                   dotnet NamingReview.Analyzer.dll --input job.json
-                                            │  Roslyn MSBuildWorkspace, declaration matching
-                                            ▼
-                                   JSON on stdout (progress on stderr)
-```
+## What gets reviewed
 
-- **Git** (`lib/git`): branches come from `for-each-ref`. Revisions are resolved with `rev-parse`, and the comparison point with `merge-base`. Changed files come from `diff --name-status -M`, which includes rename detection. Both revisions are written to a temporary directory with a **throw-away index** (`GIT_INDEX_FILE` + `read-tree` + `checkout-index`). This means the user's working tree, index, HEAD, stash and refs are never touched, and uncommitted work is ignored. The temporary directory is always deleted afterwards. Subprocesses always get explicit argument arrays, never a shell.
-- **Analyzer** (`analyzer/`): each snapshot is restored (`dotnet restore`) and loaded with `MSBuildWorkspace`. If MSBuild fails, the analyzer parses the projects' files directly and builds a best-effort compilation. In that case it warns that the results may be incomplete. A target without any C# sources is reported as an error, never as an empty review.
-- **Declarations**: only explicitly declared types (class, record, record struct, struct, interface, enum), enum members and methods count. That includes static, abstract, virtual, override, async, generic and extension methods, C# 14 extension blocks, interface methods and explicit interface implementations. Properties, fields, events, constructors, operators, local functions, lambdas, accessors, generated files (`obj/`, `*.g.cs`, `<auto-generated>`) and source generator output are skipped. Partial declarations, linked files, multi-targeted projects and files shared by several projects are merged, so each symbol gets exactly one card.
+Types (class, record, record struct, struct, interface, enum), enum members and methods, including extension methods, C# 14 extension blocks and explicit interface implementations. A symbol is reviewed if it is new, or if its name changed.
 
-### Matching algorithm
+Properties, fields, events, constructors, operators, local functions, lambdas and generated code are not reviewed. Matching renames and moves is heuristic. [How it works](docs/how-it-works.md) explains the pipeline, the matching algorithm and the known limitations.
 
-Symbols are matched between the merge base and the target in stages. Unchanged declarations are matched first, then probable moves and renames:
+## Documentation
 
-1. **Types, exact:** same namespace, containing types, name and generic arity.
-2. **Types, same name elsewhere:** for namespace changes, moves, or a renamed containing type. Nesting levels are processed top-down, so a nested type of a renamed outer class still matches.
-3. **Types, renamed:** same kind category and nesting depth. The score combines member-shape overlap, token similarity of the declaration (ignoring its own name), Git file rename lineage, the same container, and position in the file.
-4. **Members, within each matched type pair:** first the exact signature, then the same name with changed parameters, return type or arity (several overloads are paired by similarity), and finally probable renames (body similarity, parameters, return type, position; for enum members: value and position).
-5. **Moved methods:** any remaining method that has the same name and a similar body as an unmatched method elsewhere is treated as moved.
+- [How it works](docs/how-it-works.md): Git snapshots, the Roslyn analyzer, the matching algorithm and known limitations
+- [Development](docs/development.md): running from source, tests, packaging and releasing
+- [Architecture decision records](docs/adrs/README.md): why the app is built the way it is
+- [Changelog](CHANGELOG.md)
 
-A target symbol is **reviewed** if it has no counterpart (new) or if its identifier differs from its counterpart (renamed). It must also be declared in a file that Git reports as added or modified. So renaming a class reviews only the class, not its unchanged methods. Changes to bodies, signatures, return types, accessibility, attributes, formatting, comments, namespaces or file locations do not cause a review.
+## Contributing
 
-### Known limitations
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Matching is heuristic. It is tuned for everyday refactorings, not arbitrary rewrites. If a type is renamed *and* heavily rewritten at the same time, it may be seen as deleted and re-added. Its renamed members are then reviewed either way, but unchanged member names in it would also be reviewed.
-- If a deleted symbol is replaced by an unrelated new symbol with the same name in a similar place, that is treated as unchanged and not reviewed.
-- A method that moves to another type *and* changes most of its body counts as new.
-- A new overload of an existing method is reviewed (it is a new symbol), even though its name already existed.
-- Declarations inside inactive `#if` regions are only seen if some loaded target framework or configuration activates them (the default configuration is used).
-- Semantic details on the expanded card, such as base types, implemented interfaces and resolved type names, depend on a successful restore and design-time build. Symbol *detection* itself is syntax-based and does not depend on them.
-- Each analysis exports the complete trees of both revisions and restores packages. This can take a while for very large repositories.
-- Git LFS pointers, submodules and sparse checkouts are not specially handled.
+## License
 
-## Tests
-
-```bash
-pnpm test        # builds the analyzer, then unit tests + analysis tests (Vitest)
-pnpm test:e2e    # Playwright browser tests of the full flow
-```
-
-The analysis tests generate a real Git repository from `tests/fixtures/sample-repo` (the *Shop* solution: multi-targeted `Shop.Core`, `Shop.Api`, a file linked into both, and an unrelated `tools/Scratch` project). They create one branch per scenario (`tests/fixtures/scenarios.ts`), run the complete Git → Roslyn pipeline, and assert the **exact** set of reviewed names. The scenarios cover:
-
-- adding or renaming classes, methods, enums and enum members
-- body, return type, parameter, accessibility, attribute, whitespace and comment changes
-- deleting methods
-- moving methods between files and between classes
-- renaming files, changing namespaces, renaming outer classes with nested types
-- partial classes and partial methods, overloads, every included symbol kind, linked files
-- other projects in the solution, unrelated projects, and branches without eligible changes
-
-They run with `.csproj`, `.sln` and `.slnx` selection. They also check that the merge base is used, that the working tree, index, HEAD and temporary directory are left untouched, that the syntax-only fallback is reported, and that a project without sources is reported as an error.
-
-The browser tests drive the real UI against the sample repository. They cover approving and rejecting with buttons, the keyboard and mouse swipes; expanding context; protection against double decisions; shuffling and resetting on refresh; the empty result; error messages; the file browser; and the copied output, which must contain exactly the rejected names. CI runs everything on Linux and the analysis tests on Windows. It then packages the Windows build and runs the browser tests against that package.
-
-## Project layout
-
-```
-app/                 Next.js app router: page + API routes (fs, project, analyze)
-components/          project-selection, branch-selection, analysis, review, results
-lib/                 git, analyzer runner, filesystem browser, shared types, client helpers
-analyzer/            .NET 10 Roslyn analyzer (Program.cs, Analysis/, Models/)
-scripts/             analyzer build, Windows packaging + launcher
-tests/               Vitest analysis/unit tests, Playwright e2e tests, Shop fixture
-```
+[MIT](LICENSE)
