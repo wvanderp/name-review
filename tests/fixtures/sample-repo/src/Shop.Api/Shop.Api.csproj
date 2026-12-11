@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shop.Core\Shop.Core.csproj" />
+    <Compile Include="..\..\shared\SharedInfo.cs" Link="Shared\SharedInfo.cs" />
+  </ItemGroup>
+
+</Project>

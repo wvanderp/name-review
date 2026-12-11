@@ -39,3 +39,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# analyzer build output
+/.analyzer-bin/
+/analyzer/bin/
+/analyzer/obj/
+/tests/fixtures/sample-repo/**/bin/
+/tests/fixtures/sample-repo/**/obj/
+
+# playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# packaged distribution
+/dist/

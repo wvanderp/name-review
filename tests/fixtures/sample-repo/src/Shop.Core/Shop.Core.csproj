@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Multi-targeting on purpose: declarations must not be duplicated per target framework. -->
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\shared\SharedInfo.cs" Link="Shared\SharedInfo.cs" />
+  </ItemGroup>
+
+</Project>

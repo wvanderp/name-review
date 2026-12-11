@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Self-contained server output, used for the packaged Windows build.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

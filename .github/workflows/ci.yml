@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint and typecheck
+        if: runner.os == 'Linux'
+        run: |
+          pnpm lint
+          pnpm typecheck
+
+      - name: Analyzer and unit tests (real Git repository + real .NET solution)
+        run: pnpm test
+
+      - name: Install Playwright browser
+        if: runner.os == 'Linux'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser tests of the review flow
+        if: runner.os == 'Linux'
+        run: pnpm test:e2e
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: test-results-${{ matrix.os }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  package-windows:
+    name: Windows package
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # A flat node_modules keeps the Next.js standalone output free of symlinks.
+      - run: pnpm install --frozen-lockfile --config.node-linker=hoisted
+
+      - run: pnpm build
+
+      - name: Assemble runnable package (includes node.exe)
+        shell: pwsh
+        run: node scripts/package.mjs --node (Get-Command node).Source
+
+      - name: Run the browser tests against the packaged application
+        shell: pwsh
+        env:
+          CI: "true"
+          NO_BROWSER: "1"
+          E2E_PORT: "3150"
+          E2E_SERVER_COMMAND: dist\naming-review\node\node.exe dist\naming-review\launch.mjs
+        run: |
+          pnpm exec playwright install chromium
+          pnpm exec playwright test
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: naming-review-windows-x64
+          path: dist/naming-review/
+          if-no-files-found: error
+
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path dist/naming-review -DestinationPath naming-review-windows-x64.zip
+          gh release create "${{ github.ref_name }}" naming-review-windows-x64.zip --title "${{ github.ref_name }}" --generate-notes

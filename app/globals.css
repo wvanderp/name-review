@@ -1,1 +1,75 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 50% -200px, rgb(56 189 248 / 0.08), transparent),
+    radial-gradient(900px 500px at 100% 100%, rgb(167 139 250 / 0.06), transparent),
+    #09090b;
+  color: #e4e4e7;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbars inside dark panels */
+.scroll-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(82 82 91) transparent;
+}
+
+/* highlight.js token colours (C# and diff) */
+.hljs-keyword,
+.hljs-built_in,
+.hljs-literal {
+  color: #c4b5fd;
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-title {
+  color: #7dd3fc;
+}
+.hljs-title.function_ {
+  color: #fcd34d;
+}
+.hljs-string,
+.hljs-char {
+  color: #86efac;
+}
+.hljs-number {
+  color: #fdba74;
+}
+.hljs-comment,
+.hljs-doctag {
+  color: #71717a;
+  font-style: italic;
+}
+.hljs-meta,
+.hljs-attr,
+.hljs-params {
+  color: #a1a1aa;
+}
+.hljs-addition {
+  color: #86efac;
+  background: rgb(34 197 94 / 0.12);
+  display: inline-block;
+  width: 100%;
+}
+.hljs-deletion {
+  color: #fca5a5;
+  background: rgb(239 68 68 / 0.12);
+  display: inline-block;
+  width: 100%;
+}
